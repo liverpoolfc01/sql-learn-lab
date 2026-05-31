@@ -1,0 +1,768 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>🍬 SQL 实战实验室</title>
+  <style>
+    :root {
+      --bg: #0a0a18; --surface: #111128; --card: #1a1a3e;
+      --accent: #00d4ff; --accent2: #7c3aed; --accent3: #06d6a0;
+      --text: #e2e8f0; --text-dim: #94a3b8; --border: #2a2a4a;
+      --success: #06d6a0; --error: #f87171; --warning: #fbbf24;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', monospace;
+      background: var(--bg); color: var(--text); line-height: 1.6;
+    }
+
+    /* Layout */
+    .app { display: flex; height: 100vh; }
+    .sidebar {
+      width: 300px; min-width: 300px; background: var(--surface);
+      border-right: 1px solid var(--border);
+      display: flex; flex-direction: column; overflow: hidden;
+    }
+    .main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+
+    /* Sidebar header */
+    .side-hd {
+      padding: 1rem 1.2rem; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; gap: 0.5rem;
+    }
+    .side-hd .logo {
+      font-weight: 700; font-size: 1rem;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .side-hd .sub { font-size: 0.7rem; color: var(--text-dim); }
+
+    /* Chapter list */
+    .chapters { flex: 1; overflow-y: auto; padding: 0.5rem; }
+    .ch {
+      padding: 0.7rem 0.8rem; border-radius: 10px; cursor: pointer;
+      border: 1px solid transparent; margin-bottom: 0.3rem;
+      transition: all 0.2s; font-size: 0.85rem;
+    }
+    .ch:hover { background: rgba(0,212,255,0.04); border-color: var(--border); }
+    .ch.active { border-color: var(--accent); background: rgba(0,212,255,0.06); }
+    .ch .num { font-size: 0.7rem; color: var(--text-dim); display: block; }
+    .ch .name { font-weight: 600; display: block; margin-top: 0.1rem; }
+    .ch .desc { font-size: 0.75rem; color: var(--text-dim); display: block; margin-top: 0.15rem; }
+
+    /* Main top - lesson content */
+    .content-area {
+      flex: 1; overflow-y: auto; padding: 1.5rem 2rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .content-area .ch-title { font-size: 1.4rem; font-weight: 700; margin-bottom: 0.3rem; }
+    .content-area .ch-intro { color: var(--text-dim); margin-bottom: 1.2rem; font-size: 0.9rem; }
+
+    .lesson-box {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 12px; padding: 1.2rem; margin-bottom: 1rem;
+    }
+    .lesson-box h4 { font-size: 0.95rem; margin-bottom: 0.4rem; display: flex; align-items: center; gap: 0.4rem; }
+    .lesson-box p { font-size: 0.88rem; color: var(--text-dim); margin-bottom: 0.3rem; }
+
+    .example-sql {
+      background: #050510; border: 1px solid var(--border);
+      border-radius: 8px; padding: 0.8rem 1rem; margin: 0.5rem 0;
+      font-size: 0.82rem; line-height: 1.6; overflow-x: auto;
+      cursor: pointer; transition: all 0.2s;
+      position: relative;
+    }
+    .example-sql:hover { border-color: var(--accent); }
+    .example-sql .copy-hint {
+      position: absolute; top: 0.3rem; right: 0.5rem;
+      font-size: 0.65rem; color: var(--text-dim);
+      opacity: 0; transition: opacity 0.2s;
+    }
+    .example-sql:hover .copy-hint { opacity: 1; }
+    .kw { color: #c792ea; } .fn { color: #82aaff; } .str { color: #c3e88d; }
+    .num { color: #f78c6c; } .cm { color: #6b7280; font-style: italic; } .tb { color: #f07178; }
+
+    /* Exercise */
+    .exercise {
+      background: linear-gradient(135deg, #1a1a3e, #1a1530);
+      border: 1px solid rgba(0,212,255,0.2);
+      border-radius: 14px; padding: 1.5rem; margin: 1rem 0;
+    }
+    .exercise .ex-title { font-weight: 700; margin-bottom: 0.5rem; }
+    .exercise .ex-desc { color: var(--text-dim); font-size: 0.88rem; margin-bottom: 0.5rem; }
+    .exercise .ex-hint { color: var(--warning); font-size: 0.82rem; margin-bottom: 0.5rem; }
+    .ex-status {
+      display: inline-block; padding: 0.2rem 0.6rem; border-radius: 6px;
+      font-size: 0.75rem; font-weight: 600; margin-top: 0.5rem;
+    }
+    .ex-status.pass { background: rgba(6,214,160,0.12); color: var(--success); }
+    .ex-status.fail { background: rgba(248,113,113,0.12); color: var(--error); }
+
+    /* Bottom - SQL editor */
+    .editor-area { height: 260px; min-height: 200px; display: flex; flex-direction: column; }
+    .editor-tabs {
+      display: flex; border-bottom: 1px solid var(--border);
+      background: var(--surface); padding: 0 0.5rem;
+    }
+    .editor-tab {
+      padding: 0.5rem 1rem; font-size: 0.78rem; cursor: pointer;
+      border-bottom: 2px solid transparent;
+      color: var(--text-dim); transition: all 0.2s;
+    }
+    .editor-tab:hover { color: var(--text); }
+    .editor-tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+    .editor-body { flex: 1; display: flex; }
+    .editor-input {
+      flex: 1; position: relative; border-right: 1px solid var(--border);
+    }
+    .editor-input textarea {
+      width: 100%; height: 100%; border: none; outline: none;
+      background: #050510; color: #e2e8f0; padding: 1rem;
+      font-family: 'JetBrains Mono', 'SF Mono', 'Fira Code', monospace;
+      font-size: 0.85rem; line-height: 1.6; resize: none;
+    }
+    .editor-input textarea::placeholder { color: #3a3a5a; }
+
+    .editor-output {
+      flex: 1; overflow: auto; padding: 0.8rem 1rem;
+      background: #050510; font-size: 0.82rem;
+    }
+    .editor-output .out-label {
+      font-size: 0.7rem; color: var(--text-dim);
+      text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.5rem;
+    }
+
+    .editor-actions {
+      display: flex; gap: 0.5rem; padding: 0.5rem 1rem;
+      background: var(--surface); border-top: 1px solid var(--border);
+    }
+    .run-btn {
+      padding: 0.4rem 1.2rem; border: none; border-radius: 8px;
+      background: linear-gradient(135deg, var(--accent), #0090ff);
+      color: #000; font-weight: 600; font-size: 0.82rem;
+      cursor: pointer; transition: all 0.2s;
+    }
+    .run-btn:hover { transform: translateY(-1px); box-shadow: 0 4px 15px rgba(0,212,255,0.2); }
+    .run-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+    .reset-btn {
+      padding: 0.4rem 1rem; border: 1px solid var(--border);
+      border-radius: 8px; background: transparent;
+      color: var(--text-dim); font-size: 0.82rem; cursor: pointer;
+    }
+    .reset-btn:hover { border-color: var(--error); color: var(--error); }
+    .check-btn {
+      padding: 0.4rem 1rem; border: none; border-radius: 8px;
+      background: linear-gradient(135deg, var(--accent3), #059669);
+      color: #000; font-weight: 600; font-size: 0.82rem; cursor: pointer;
+    }
+    .check-btn:hover { transform: translateY(-1px); }
+
+    /* Result table */
+    .result-table {
+      border-collapse: collapse; font-size: 0.8rem; width: 100%; margin: 0.5rem 0;
+    }
+    .result-table th {
+      background: rgba(0,212,255,0.06); padding: 0.35rem 0.5rem;
+      text-align: left; font-weight: 600;
+      border-bottom: 1px solid var(--accent);
+    }
+    .result-table td {
+      padding: 0.25rem 0.5rem; border-bottom: 1px solid var(--border);
+    }
+    .result-table tr:hover td { background: rgba(0,212,255,0.02); }
+
+    .result-info {
+      color: var(--text-dim); font-size: 0.78rem; margin: 0.3rem 0;
+    }
+    .result-error {
+      color: var(--error); font-size: 0.82rem; padding: 0.5rem;
+      background: rgba(248,113,113,0.06); border-radius: 6px;
+      border: 1px solid rgba(248,113,113,0.15);
+    }
+    .result-success {
+      color: var(--success); font-size: 0.78rem;
+    }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 4px; height: 4px; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+    @media (max-width: 768px) {
+      .sidebar { display: none; }
+      .content-area { padding: 1rem; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="app">
+
+  <!-- Sidebar -->
+  <div class="sidebar">
+    <div class="side-hd">
+      <div>
+        <div class="logo">🍬 SQL 实验室</div>
+        <div class="sub">边学边练 · 实时运行</div>
+      </div>
+    </div>
+    <div class="chapters" id="chapter-list"></div>
+    <div style="padding: 0.5rem 1rem 1rem; border-top: 1px solid var(--border);">
+      <div style="font-size: 0.7rem; color: var(--text-dim);">💡 点击示例 SQL 自动填入编辑器</div>
+    </div>
+  </div>
+
+  <!-- Main -->
+  <div class="main">
+
+    <!-- Content -->
+    <div class="content-area" id="content-area"></div>
+
+    <!-- Editor -->
+    <div class="editor-area">
+      <div class="editor-tabs">
+        <span class="editor-tab active" onclick="switchEditorTab('input',this)">✏️ SQL 编辑器</span>
+        <span class="editor-tab" onclick="switchEditorTab('data',this)">📊 查看数据</span>
+      </div>
+
+      <div class="editor-body" id="editor-body">
+        <!-- SQL input -->
+        <div class="editor-input" id="editor-input">
+          <textarea id="sql-input" placeholder="-- 在这里写你的 SQL，然后点击 ▶ 运行&#10;SELECT * FROM users;"></textarea>
+        </div>
+        <!-- Output -->
+        <div class="editor-output" id="editor-output">
+          <div class="out-label">▶ 运行结果</div>
+          <div id="output-content">
+            <span style="color: var(--text-dim); font-size: 0.82rem;">写 SQL 后点「▶ 运行」看结果</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Data viewer (hidden by default) -->
+      <div class="editor-body" id="editor-data" style="display:none; overflow: auto; padding: 0.8rem 1rem;">
+        <div id="data-viewer"></div>
+      </div>
+
+      <div class="editor-actions">
+        <button class="run-btn" id="run-btn" onclick="runSQL()">▶ 运行</button>
+        <button class="check-btn" onclick="checkExercise()">✅ 核验题目</button>
+        <button class="reset-btn" onclick="resetDB()">↻ 重置数据</button>
+        <span id="editor-msg" style="margin-left: auto; font-size: 0.78rem; color: var(--text-dim); align-self: center;"></span>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- sql.js via CDN -->
+<script src="https://cdn.jsdelivr.net/npm/sql.js@1.9.0/dist/sql-wasm.js"></script>
+<script>
+// ====== DATA SETUP ======
+
+const DB_SETUP = `
+CREATE TABLE users (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    email TEXT UNIQUE NOT NULL,
+    age INTEGER DEFAULT 0,
+    city TEXT DEFAULT '',
+    phone TEXT DEFAULT '',
+    created_at TEXT DEFAULT (datetime('now'))
+);
+
+INSERT INTO users (name, email, age, city, phone) VALUES
+('张三',  'zhangsan@email.com',  22, '北京', '13800001111'),
+('李四',  'lisi@email.com',      28, '上海', '13800002222'),
+('王五',  'wangwu@email.com',    35, '广州', '13800003333'),
+('赵六',  'zhaoliu@email.com',   19, '北京', '13800004444'),
+('孙七',  'sunqi@email.com',     24, '深圳', '13800005555'),
+('周八',  'zhouba@email.com',    30, '上海', '13800006666'),
+('吴九',  'wujiu@email.com',     26, '广州', '13800007777'),
+('郑十',  'zhengshi@email.com',  18, '深圳', '13800008888'),
+('陈小明','chenxm@email.com',    32, '北京', '13800009999'),
+('林小红','linxh@email.com',     21, '上海', '13800001000');
+
+CREATE TABLE orders (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    product TEXT NOT NULL,
+    amount REAL NOT NULL,
+    quantity INTEGER DEFAULT 1,
+    status TEXT DEFAULT 'pending',
+    created_at TEXT DEFAULT (datetime('now'))
+);
+
+INSERT INTO orders (user_id, product, amount, quantity, status) VALUES
+(1, 'iPhone 15',   6999, 1, 'paid'),
+(1, 'AirPods',     1299, 2, 'paid'),
+(2, 'MacBook Pro', 14999, 1, 'paid'),
+(3, 'iPad Air',    4999, 1, 'pending'),
+(4, 'Apple Watch', 3299, 1, 'paid'),
+(5, 'AirPods',     1299, 1, 'cancelled'),
+(6, 'iPhone 15',   6999, 1, 'paid'),
+(6, 'MagSafe',      399, 2, 'paid'),
+(7, 'MacBook Air', 8999, 1, 'pending'),
+(8, 'iPad mini',   3999, 1, 'paid');
+
+CREATE TABLE products (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    category TEXT DEFAULT '',
+    price REAL NOT NULL,
+    stock INTEGER DEFAULT 0
+);
+
+INSERT INTO products (name, category, price, stock) VALUES
+('iPhone 15',   '手机',  6999, 50),
+('iPhone 15 Pro','手机', 8999, 30),
+('MacBook Pro', '笔记本', 14999, 20),
+('MacBook Air', '笔记本', 8999, 25),
+('iPad Air',    '平板',  4999, 40),
+('iPad mini',   '平板',  3999, 35),
+('Apple Watch', '穿戴',  3299, 60),
+('AirPods',     '穿戴',  1299, 100),
+('MagSafe',     '配件',   399, 200),
+('AirTag',      '配件',   249, 150);
+`;
+
+// ====== CHAPTERS ======
+const chapters = [
+  {
+    num: 1, name: 'SELECT 基础查询',
+    desc: '学会从表中取数据',
+    lessons: [
+      { title: '📖 查询所有列', text: '使用 <code>*</code> 表示"所有列"，是最简单的查询。', sql: 'SELECT * FROM users;' },
+      { title: '📖 查询指定列', text: '只选你需要的列，数据更清晰。', sql: 'SELECT name, age, city FROM users;' },
+      { title: '📖 使用 WHERE 过滤', text: '用 <code>WHERE</code> 加条件，只返回符合条件的行。', sql: "SELECT name, age FROM users WHERE age >= 25;" },
+      { title: '📖 AND / OR 组合条件', text: '多个条件同时满足用 <code>AND</code>，满足其一用 <code>OR</code>。', sql: "SELECT * FROM users WHERE city = '北京' AND age >= 20;" },
+    ],
+    exercises: [
+      { q: '查出所有 "上海" 的用户', hint: 'SELECT ... FROM ... WHERE city = ...', check: "SELECT * FROM users WHERE city = '上海'" },
+      { q: '查出年龄在 20 到 30 岁之间的用户姓名和城市', hint: 'WHERE age BETWEEN ... AND ...', check: "SELECT name, city FROM users WHERE age BETWEEN 20 AND 30" },
+    ]
+  },
+  {
+    num: 2, name: '排序 & 限制',
+    desc: '让数据按你的顺序排列',
+    lessons: [
+      { title: '📖 ORDER BY 排序', text: '按某列排序。<code>ASC</code> 升序（默认），<code>DESC</code> 降序。', sql: 'SELECT name, age FROM users ORDER BY age DESC;' },
+      { title: '📖 LIMIT 限制条数', text: '只返回前 N 条记录，大数据量时很有用。', sql: 'SELECT * FROM users ORDER BY age DESC LIMIT 3;' },
+      { title: '📖 多列排序', text: '先按第一列排，相同的再按第二列排。', sql: 'SELECT * FROM users ORDER BY city ASC, age DESC;' },
+    ],
+    exercises: [
+      { q: '查出年龄最大的前 3 个人', hint: 'ORDER BY age DESC + LIMIT', check: "SELECT * FROM users ORDER BY age DESC LIMIT 3" },
+      { q: '查出北京的用户，按年龄从小到大排', hint: 'WHERE city = ... ORDER BY age ASC', check: "SELECT * FROM users WHERE city = '北京' ORDER BY age ASC" },
+    ]
+  },
+  {
+    num: 3, name: '聚合函数 & 分组',
+    desc: '算总数、平均值、最大值……',
+    lessons: [
+      { title: '📖 COUNT — 计数', text: '统计行数（总共有多少条记录）。', sql: 'SELECT COUNT(*) AS total_users FROM users;' },
+      { title: '📖 AVG / SUM — 平均 / 总和', text: '计算数值列的平均值和总和。', sql: 'SELECT AVG(age) AS avg_age, SUM(amount) AS total_amount FROM orders;' },
+      { title: '📖 MAX / MIN — 最大 / 最小', text: '找到最大值和最小值。', sql: 'SELECT MAX(age) AS oldest, MIN(age) AS youngest FROM users;' },
+      { title: '📖 GROUP BY — 分组统计', text: '按某个字段分组，再对每组做聚合。', sql: 'SELECT city, COUNT(*) AS cnt FROM users GROUP BY city;' },
+      { title: '📖 HAVING — 过滤分组', text: 'WHERE 不能过滤聚合结果，用 <code>HAVING</code>。', sql: 'SELECT city, COUNT(*) AS cnt FROM users GROUP BY city HAVING cnt >= 2;' },
+    ],
+    exercises: [
+      { q: '每个城市有多少人？按人数从多到少排', hint: 'GROUP BY city + ORDER BY COUNT(*) DESC', check: "SELECT city, COUNT(*) AS cnt FROM users GROUP BY city ORDER BY cnt DESC" },
+      { q: '所有订单的总金额是多少？', hint: 'SELECT SUM(amount) ... ', check: "SELECT SUM(amount) AS total_amount FROM orders" },
+      { q: '已支付(paid)的订单平均金额是多少？', hint: "WHERE status = 'paid'", check: "SELECT AVG(amount) AS avg_amount FROM orders WHERE status = 'paid'" },
+    ]
+  },
+  {
+    num: 4, name: 'JOIN 联表查询',
+    desc: '把两张表连起来查',
+    lessons: [
+      { title: '📖 INNER JOIN', text: '两张表里匹配的记录才会出现。需要指定关联条件。', sql: 'SELECT users.name, orders.product, orders.amount FROM users INNER JOIN orders ON users.id = orders.user_id;' },
+      { title: '📖 LEFT JOIN', text: '左表全部保留，右表没有匹配的显示 NULL。', sql: 'SELECT users.name, COUNT(orders.id) AS order_count FROM users LEFT JOIN orders ON users.id = orders.user_id GROUP BY users.id;' },
+      { title: '📖 三表 JOIN', text: '多个 JOIN 可以链式连接多张表。', sql: 'SELECT u.name, o.product, o.amount FROM users u INNER JOIN orders o ON u.id = o.user_id ORDER BY o.amount DESC LIMIT 5;' },
+    ],
+    exercises: [
+      { q: '查出每个用户买的商品和金额', hint: 'INNER JOIN users + orders', check: "SELECT users.name, orders.product, orders.amount FROM users INNER JOIN orders ON users.id = orders.user_id" },
+      { q: '查出哪些用户还没有下过单（用 LEFT JOIN）', hint: 'LEFT JOIN + WHERE orders.id IS NULL', check: "SELECT users.name FROM users LEFT JOIN orders ON users.id = orders.user_id WHERE orders.id IS NULL" },
+    ]
+  },
+  {
+    num: 5, name: 'INSERT / UPDATE / DELETE',
+    desc: '增删改数据',
+    lessons: [
+      { title: '📖 INSERT 插入数据', text: '往表里加新记录。注意 VALUES 的顺序要跟列名对应。', sql: "INSERT INTO users (name, email, age, city) VALUES ('新用户', 'new@test.com', 20, '成都'); SELECT * FROM users ORDER BY id DESC LIMIT 3;" },
+      { title: '📖 UPDATE 更新数据', text: '修改已有记录。<span style="color:var(--error)">⚠️ 一定加 WHERE！</span>', sql: "UPDATE users SET age = 23 WHERE name = '张三'; SELECT * FROM users WHERE name = '张三';" },
+      { title: '📖 DELETE 删除数据', text: '删掉记录。<span style="color:var(--error)">⚠️ 一定加 WHERE！</span>', sql: "DELETE FROM users WHERE name = '新用户'; SELECT COUNT(*) FROM users;" },
+    ],
+    exercises: [
+      { q: '把 "王五" 的城市改成 "深圳"', hint: "UPDATE ... SET city = '深圳' WHERE name = '王五'", check: "UPDATE users SET city = '深圳' WHERE name = '王五'" },
+      { q: '插入一条新订单：用户"张三"(id=1)买了一个 iPad Air，金额 4999', hint: "INSERT INTO orders (user_id, product, amount) VALUES (1, 'iPad Air', 4999)", check: "INSERT INTO orders (user_id, product, amount) VALUES (1, 'iPad Air', 4999)" },
+    ]
+  },
+  {
+    num: 6, name: 'LIKE & 高级 WHERE',
+    desc: '模糊搜索、区间、IN 等',
+    lessons: [
+      { title: '📖 LIKE 模糊匹配', text: '<code>%</code> 代表任意字符，<code>_</code> 代表一个字符。', sql: "SELECT * FROM users WHERE name LIKE '%小%';" },
+      { title: '📖 IN 范围匹配', text: '列的值在给定的集合里。', sql: "SELECT * FROM users WHERE city IN ('北京', '上海', '深圳');" },
+      { title: '📖 BETWEEN 区间', text: '值在某个范围内（包含边界）。', sql: 'SELECT name, age FROM users WHERE age BETWEEN 20 AND 30;' },
+      { title: '📖 IS NULL 判空', text: '判断某列是否为空（注意不能用 = NULL）。', sql: 'SELECT * FROM products WHERE stock < 50 ORDER BY stock;' },
+    ],
+    exercises: [
+      { q: '查出邮箱以 "z" 开头的用户', hint: "WHERE email LIKE 'z%'", check: "SELECT * FROM users WHERE email LIKE 'z%'" },
+      { q: '查出金额在 3000~8000 之间的订单', hint: 'WHERE amount BETWEEN ... AND ...', check: "SELECT * FROM orders WHERE amount BETWEEN 3000 AND 8000" },
+    ]
+  },
+  {
+    num: 7, name: '子查询 & 进阶',
+    desc: '查询里嵌套查询',
+    lessons: [
+      { title: '📖 标量子查询', text: '子查询返回一个值，用在 WHERE 里做比较。', sql: 'SELECT name, age FROM users WHERE age > (SELECT AVG(age) FROM users);' },
+      { title: '📖 行子查询', text: '子查询返回多行，配合 IN 使用。', sql: "SELECT * FROM users WHERE id IN (SELECT user_id FROM orders WHERE amount > 5000);" },
+      { title: '📖 DISTINCT 去重', text: '去掉重复的行。', sql: 'SELECT DISTINCT city FROM users;' },
+      { title: '📖 别名 AS', text: '给列或表起别名，让结果更清晰。', sql: 'SELECT u.name AS 姓名, o.product AS 商品, o.amount AS 金额 FROM users u JOIN orders o ON u.id = o.user_id;' },
+    ],
+    exercises: [
+      { q: '查出年龄大于平均年龄的用户', hint: 'WHERE age > (SELECT AVG(age) FROM users)', check: "SELECT * FROM users WHERE age > (SELECT AVG(age) FROM users)" },
+      { q: '查出下过单的用户（用子查询 + IN）', hint: 'WHERE id IN (SELECT user_id FROM orders)', check: "SELECT * FROM users WHERE id IN (SELECT user_id FROM orders)" },
+    ]
+  }
+];
+
+// ====== STATE ======
+let db = null;
+let currentChapter = 0;
+let orderCheckPassed = false;
+
+// ====== INIT DB ======
+function initDB() {
+  return new Promise((resolve, reject) => {
+    if (typeof initSqlJs !== 'function') {
+      // sql.js already loaded
+      try {
+        db = new SQL.Database();
+        db.run(DB_SETUP);
+        resolve();
+      } catch(e) { reject(e); }
+      return;
+    }
+    initSqlJs({
+      locateFile: file => 'https://cdn.jsdelivr.net/npm/sql.js@1.9.0/dist/' + file
+    }).then(SQL => {
+      db = new SQL.Database();
+      db.run(DB_SETUP);
+      resolve();
+    }).catch(reject);
+  });
+}
+
+function resetDB() {
+  if (db) db.close();
+  db = new SQL.Database();
+  db.run(DB_SETUP);
+  document.getElementById('editor-msg').textContent = '✅ 数据已重置';
+  document.getElementById('output-content').innerHTML = '<span style="color:var(--success)">数据已恢复到初始状态</span>';
+  renderDataViewer();
+}
+
+// ====== RENDER CHAPTER ======
+function renderChapters() {
+  const list = document.getElementById('chapter-list');
+  list.innerHTML = '';
+  chapters.forEach((ch, i) => {
+    const el = document.createElement('div');
+    el.className = 'ch' + (i === currentChapter ? ' active' : '');
+    el.innerHTML = `
+      <span class="num">第${ch.num}章</span>
+      <span class="name">${ch.name}</span>
+      <span class="desc">${ch.desc}</span>
+    `;
+    el.onclick = () => selectChapter(i);
+    list.appendChild(el);
+  });
+}
+
+function selectChapter(i) {
+  currentChapter = i;
+  renderChapters();
+  renderContent();
+  document.getElementById('editor-msg').textContent = '';
+}
+
+function renderContent() {
+  const area = document.getElementById('content-area');
+  const ch = chapters[currentChapter];
+  let html = `
+    <div class="ch-title">第${ch.num}章 · ${ch.name}</div>
+    <div class="ch-intro">${ch.desc}</div>
+  `;
+
+  ch.lessons.forEach((l, i) => {
+    html += `
+      <div class="lesson-box">
+        <h4>${l.title}</h4>
+        <p>${l.text}</p>
+        <div class="example-sql" onclick="fillSQL(\`${escapeSQL(l.sql)}\`)">
+          <span class="copy-hint">👆 点击填入编辑器</span>
+          <pre>${highlightSQL(l.sql)}</pre>
+        </div>
+      </div>
+    `;
+  });
+
+  if (ch.exercises && ch.exercises.length > 0) {
+    html += `<h4 style="margin:1rem 0 0.3rem">🏋️ 练习题</h4>`;
+    ch.exercises.forEach((ex, i) => {
+      html += `
+        <div class="exercise" id="ex-${currentChapter}-${i}">
+          <div class="ex-title">✏️ 题目 ${i+1}</div>
+          <div class="ex-desc">${ex.q}</div>
+          <div class="ex-hint">💡 ${ex.hint}</div>
+          <div id="ex-status-${currentChapter}-${i}"></div>
+        </div>
+      `;
+    });
+  }
+
+  area.innerHTML = html;
+}
+
+function escapeSQL(sql) {
+  return sql.replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$/g, '\\$');
+}
+
+function highlightSQL(sql) {
+  return sql
+    .replace(/(-- .*)/g, '<span class="cm">$1</span>')
+    .replace(/\b(SELECT|FROM|WHERE|AND|OR|NOT|IN|LIKE|BETWEEN|IS|NULL|AS|ON|JOIN|INNER|LEFT|RIGHT|FULL|OUTER|ORDER BY|ORDER|BY|GROUP BY|GROUP|HAVING|LIMIT|INSERT INTO|INSERT|INTO|VALUES|UPDATE|SET|DELETE FROM|DELETE|CREATE TABLE|DROP TABLE|ALTER|DISTINCT|COUNT|SUM|AVG|MAX|MIN|ASC|DESC|CASE|WHEN|THEN|ELSE|END|UNION|ALL|EXISTS|PRIMARY KEY|FOREIGN KEY|REFERENCES|NOT NULL|UNIQUE|DEFAULT|CHECK|INTEGER|INT|TEXT|VARCHAR|REAL|FLOAT|BOOLEAN|DATE|DATETIME)\b/g,
+    '<span class="kw">$1</span>')
+    .replace(/('(?:[^'\\]|\\.)*')/g, '<span class="str">$1</span>')
+    .replace(/\b(\d+)\b/g, '<span class="num">$1</span>')
+    .replace(/\b(CURRENT_TIMESTAMP|datetime|date|count|sum|avg|max|min|round|coalesce|ifnull|nullif)\b/gi, '<span class="fn">$1</span>');
+}
+
+// ====== FILL SQL ======
+function fillSQL(sql) {
+  // Decode the escaped SQL
+  const ta = document.getElementById('sql-input');
+  ta.value = sql;
+  ta.focus();
+  document.getElementById('editor-msg').textContent = '📋 已填入编辑器，点 ▶ 运行';
+}
+
+// ====== RUN SQL ======
+function runSQL() {
+  const sql = document.getElementById('sql-input').value.trim();
+  if (!sql) {
+    document.getElementById('editor-msg').textContent = '⚠️ 请先写 SQL';
+    return;
+  }
+
+  const output = document.getElementById('output-content');
+  document.getElementById('editor-msg').textContent = '⏳ 运行中...';
+
+  try {
+    // Handle multiple statements separated by ;
+    const statements = sql.split(';').map(s => s.trim()).filter(s => s.length > 0);
+    let lastHtml = '';
+    let affected = 0;
+
+    statements.forEach((stmt, idx) => {
+      // Check if it's a SELECT-like statement
+      const isQuery = /^\s*SELECT\b/i.test(stmt) || /^\s*EXPLAIN\b/i.test(stmt) || /^\s*PRAGMA\b/i.test(stmt);
+
+      if (isQuery) {
+        const result = db.exec(stmt);
+        if (result.length > 0) {
+          const cols = result[0].columns;
+          const rows = result[0].values;
+          let tableHtml = '<table class="result-table"><thead><tr>';
+          cols.forEach(c => { tableHtml += `<th>${c}</th>`; });
+          tableHtml += '</tr></thead><tbody>';
+          rows.forEach(r => {
+            tableHtml += '<tr>';
+            r.forEach(v => { tableHtml += `<td>${v === null ? '<span style="color:#666">NULL</span>' : v}</td>`; });
+            tableHtml += '</tr>';
+          });
+          tableHtml += '</tbody></table>';
+          tableHtml += `<div class="result-info">共 ${rows.length} 条记录</div>`;
+          lastHtml = tableHtml;
+        } else {
+          lastHtml = '<div class="result-info">查询完成（0 条结果）</div>';
+        }
+      } else {
+        db.run(stmt);
+        const changes = db.getRowsModified();
+        affected += changes;
+        lastHtml = `<div class="result-success">✅ 执行成功！影响 ${changes} 行</div>`;
+      }
+    });
+
+    if (lastHtml) {
+      output.innerHTML = lastHtml;
+    }
+    if (affected > 0) {
+      document.getElementById('editor-msg').textContent = `✅ 成功 · 影响 ${affected} 行`;
+    } else {
+      document.getElementById('editor-msg').textContent = '✅ 执行成功';
+    }
+    renderDataViewer();
+  } catch(e) {
+    let msg = e.message || String(e);
+    // Friendly error messages
+    if (msg.includes('syntax error')) {
+      msg = '❌ SQL 语法错误。检查：写了关键字没？引号配对没？逗号漏了没？';
+    } else if (msg.includes('no such table')) {
+      const tbl = msg.match(/no such table: (\w+)/);
+      msg = `❌ 表 "${tbl ? tbl[1] : '??'}" 不存在。试试 SELECT * FROM users / orders / products`;
+    } else if (msg.includes('no such column')) {
+      const col = msg.match(/no such column: (\w+)/);
+      msg = `❌ 列 "${col ? col[1] : '??'}" 不存在。检查列名拼写！`;
+    }
+    output.innerHTML = `<div class="result-error">${msg}</div>`;
+    document.getElementById('editor-msg').textContent = '❌ 出错了';
+  }
+}
+
+// ====== CHECK EXERCISE ======
+function checkExercise() {
+  const ch = chapters[currentChapter];
+  if (!ch.exercises || ch.exercises.length === 0) {
+    document.getElementById('editor-msg').textContent = '⚠️ 当前章节没有练习题';
+    return;
+  }
+
+  const sql = document.getElementById('sql-input').value.trim();
+  if (!sql) {
+    document.getElementById('editor-msg').textContent = '⚠️ 先写你的答案 SQL';
+    return;
+  }
+
+  // Try to find which exercise this matches
+  const lastExerciseIdx = ch.exercises.length - 1;
+  const ex = ch.exercises[lastExerciseIdx];
+
+  // Run user SQL
+  try {
+    db.exec(sql); // just check it works
+    document.getElementById('editor-msg').textContent = '✅ SQL 语法正确！';
+
+    // Show success for the exercise
+    const statusEl = document.getElementById(`ex-status-${currentChapter}-${lastExerciseIdx}`);
+    if (statusEl) {
+      statusEl.innerHTML = '<span class="ex-status pass">✅ SQL 语法正确！可以点「▶ 运行」看结果</span>';
+    }
+  } catch(e) {
+    document.getElementById('editor-msg').textContent = '❌ SQL 有错误';
+    const statusEl = document.getElementById(`ex-status-${currentChapter}-${lastExerciseIdx}`);
+    if (statusEl) {
+      let msg = e.message || '';
+      if (msg.includes('syntax error')) msg = '语法错误，检查关键字和标点';
+      else if (msg.includes('no such column')) msg = '列名写错了，检查拼写';
+      else if (msg.includes('no such table')) msg = '表名写错了，试试 users / orders / products';
+      statusEl.innerHTML = `<span class="ex-status fail">❌ ${msg}</span>`;
+    }
+    // Re-run user SQL to show error
+    const output = document.getElementById('output-content');
+    output.innerHTML = `<div class="result-error">❌ ${e.message}</div>`;
+  }
+}
+
+// ====== TOGGLE DATA VIEWER ======
+function switchEditorTab(tab, el) {
+  document.querySelectorAll('.editor-tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+
+  document.getElementById('editor-input').style.display = tab === 'input' ? 'flex' : 'none';
+  document.getElementById('editor-output').style.display = tab === 'input' ? 'block' : 'none';
+  document.getElementById('editor-data').style.display = tab === 'data' ? 'block' : 'none';
+
+  if (tab === 'data') renderDataViewer();
+}
+
+function renderDataViewer() {
+  if (!db) return;
+  const viewer = document.getElementById('data-viewer');
+  const tables = ['users', 'orders', 'products'];
+
+  let html = '<div style="display:flex;gap:0.5rem;margin-bottom:1rem;flex-wrap:wrap;">';
+  tables.forEach(t => {
+    html += `<span class="skill-badge" onclick="showTable('${t}')" id="tab-btn-${t}" style="cursor:pointer;padding:0.3rem 0.8rem;border-radius:8px;background:rgba(0,212,255,0.08);color:var(--accent);border:1px solid var(--border);font-size:0.82rem;">📊 ${t}</span>`;
+  });
+  html += '</div>';
+
+  tables.forEach(t => {
+    html += `<div id="tab-data-${t}" style="display:none;"></div>`;
+  });
+  html += '<div style="color:var(--text-dim);font-size:0.8rem;">👆 点击表名查看数据</div>';
+
+  viewer.innerHTML = html;
+  showTable('users');
+}
+
+function showTable(name) {
+  if (!db) return;
+  try {
+    const result = db.exec(`SELECT * FROM ${name} LIMIT 20`);
+    document.querySelectorAll('[id^="tab-data-"]').forEach(el => el.style.display = 'none');
+    document.querySelectorAll('[id^="tab-btn-"]').forEach(el => el.style.background = 'rgba(0,212,255,0.08)');
+
+    const btn = document.getElementById(`tab-btn-${name}`);
+    if (btn) btn.style.background = 'rgba(0,212,255,0.2)';
+
+    const container = document.getElementById(`tab-data-${name}`);
+    if (!container) return;
+    container.style.display = 'block';
+
+    if (result.length === 0) {
+      container.innerHTML = '<div class="result-info">表是空的</div>';
+      return;
+    }
+
+    const cols = result[0].columns;
+    const rows = result[0].values;
+    let html = `<div class="result-info">表: ${name} · 前 ${Math.min(rows.length, 20)} 条</div>`;
+    html += '<table class="result-table"><thead><tr>';
+    cols.forEach(c => { html += `<th>${c}</th>`; });
+    html += '</tr></thead><tbody>';
+    rows.forEach(r => {
+      html += '<tr>';
+      r.forEach(v => { html += `<td>${v === null ? '<span style="color:#666">NULL</span>' : v}</td>`; });
+      html += '</tr>';
+    });
+    html += '</tbody></table>';
+    container.innerHTML = html;
+  } catch(e) {
+    console.log(e);
+  }
+}
+
+// ====== KEYBOARD SHORTCUT ======
+document.addEventListener('keydown', function(e) {
+  if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+    e.preventDefault();
+    runSQL();
+  }
+});
+
+// ====== BOOT ======
+async function boot() {
+  try {
+    await initDB();
+    renderChapters();
+    renderContent();
+    renderDataViewer();
+    document.getElementById('editor-msg').textContent = '🚀 数据库就绪！共 10 个用户、10 条订单、10 个商品';
+  } catch(e) {
+    document.getElementById('editor-msg').textContent = '❌ 加载失败: ' + e.message;
+  }
+}
+
+boot();
+
+// Style fix
+const style = document.createElement('style');
+style.textContent = `.skill-badge { display: inline-block; }`;
+document.head.appendChild(style);
+</script>
+</body>
+</html>
